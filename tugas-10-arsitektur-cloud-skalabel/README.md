@@ -65,3 +65,41 @@ tugas-10-arsitektur-cloud-skalabel/
 Kebijakan **Level 2 (AI Assisted Idea Generation & Structuring)** berlaku — lihat [`../RUBRIK-UMUM.md`](../RUBRIK-UMUM.md). Boleh bertanya konsep umum load balancing ke AI; **tidak boleh** meminta AI menuliskan isi `# TODO` di `app/app.py`, `nginx/nginx.conf`, atau `load_test.py`. Catat pemakaian AI di "Log Penggunaan AI" pada `JURNAL.md`.
 
 - `JURNAL.md` wajib mencatat apa yang terjadi jika satu instance `app` dimatikan saat load test berjalan (jalankan skenario ini dan catat hasilnya, jangan cuma diklaim tanpa data).
+
+## Analisis
+ 
+### 1. Bukti Distribusi Beban (Horizontal 3 Instance)
+ 
+Load test dijalankan dengan **300 request dan 30 thread** ke `http://localhost:8080/` (Nginx) dengan 3 instance (`app1`, `app2`, `app3`).
+ 
+| Instance | Jumlah request | Persentase |
+|---|---|---|
+| `app1` | 100 | 33,3% |
+| `app2` | 100 | 33,3% |
+| `app3` | 100 | 33,3% |
+| **Total** | **300** | error: **0** |
+ 
+Total durasi **0,79 detik** dan rata-rata latensi **64,05 ms**. Bukti: `bukti/01-horizontal-3-ps.png` dan `bukti/01-horizontal-3-loadtest.png`.
+ 
+Request terbagi rata ke ketiga instance dan tidak ada yang menumpuk di satu instance, sehingga beban benar-benar terdistribusi. Hasil ini sesuai dengan algoritma bawaan `upstream` Nginx, yaitu *round-robin*, yang menyerahkan request ke backend secara bergiliran. Karena 300 habis dibagi 3, hasilnya 100 untuk tiap instance.
+ 
+Rata-rata latensi 64,05 ms tidak jauh dari beban simulasi di `app.py` yang memakan 50 ms per request (`time.sleep(0.05)`). Jadi tambahan waktu akibat Load Balancer relatif kecil pada skala uji ini.
+
+### 2. Horizontal Scaling vs Vertical Scaling
+ 
+Hasil eksperimen (parameter uji sama: 300 request, 30 thread):
+ 
+| Skenario | Hit per instance | Error | Durasi | Rata-rata latensi |
+|---|---|---|---|---|
+| Horizontal 3 instance | 100 / 100 / 100 | 0 | 0,79 detik | 64,05 ms |
+| Horizontal 4 instance | ... *(dari `bukti/03-...`)* | ... | ... | ... |
+| Vertical 1 instance besar (`--cpus=2 --memory=1g`) | ... *(dari `bukti/04-...`)* | ... | ... | ... |
+| Failover (`app2` dimatikan) | ... *(dari `bukti/02-...`)* | ... | ... | ... |
+ 
+> Baris dengan tanda `...` diisi dari hasil uji Orang 2 dan Orang 3. Kesimpulan di bawah harus disesuaikan dengan angka tersebut.
+ 
+Untuk skenario *thundering herd* seperti TicketGo, horizontal scaling lebih tangguh. Argumen yang bisa dibuktikan dari eksperimen ini:
+ 
+- **Beban terbagi, tidak ada satu titik yang menanggung semuanya.** Pada uji horizontal, tiap instance hanya menangani sepertiga request (100 dari 300). Pada vertical, seluruh 300 request menumpuk di satu instance.
+- **Ketahanan terhadap kegagalan.** Dengan 3 instance, jika satu instance mati, dua lainnya masih bisa melayani (dibuktikan lewat skenario failover). Pada vertical, instance tunggal yang mati berarti seluruh layanan mati.
+- **Skala bisa ditambah.** Menambah `app4` cukup dengan menambah instance baru, tanpa mengganti instance yang sedang berjalan. Vertical dibatasi ukuran satu mesin dan umumnya membutuhkan restart untuk mengubah resource.

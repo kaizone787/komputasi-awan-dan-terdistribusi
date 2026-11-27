@@ -17,12 +17,14 @@ class Handler(BaseHTTPRequestHandler):
         # Simulasikan sedikit beban kerja
         time.sleep(0.05)
 
-        # TODO 2: kembalikan response berisi INSTANCE_ID, misalnya
-        # body: f"Ditangani oleh instance: {INSTANCE_ID}\n"
+        # Format response HARUS konsisten dengan parser di load_test.py:
+        #   "Ditangani oleh instance: <INSTANCE_ID>"
+        body = f"Ditangani oleh instance: {INSTANCE_ID}\n".encode()
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(b"TODO: kembalikan INSTANCE_ID di sini\n")
+        self.wfile.write(body)
 
     def log_message(self, format, *args):
         # Log singkat ke stdout supaya kelihatan di `docker compose logs`

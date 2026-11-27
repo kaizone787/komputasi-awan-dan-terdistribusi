@@ -114,20 +114,22 @@ Durasi dan latensi pada 4 instance justru lebih tinggi daripada 3 instance. Hasi
 **Uji failover.** Saat `app2` dihentikan, 300 request tetap sukses (error 0) dan seluruhnya dialihkan ke `app1` (150) dan `app3` (150). Layanan tetap tersedia, tetapi durasi naik menjadi 4,21 detik dan latensi menjadi 413,27 ms. Bukti: `bukti/02-failover-stop-instance.png`.
 
 ### 2. Horizontal Scaling vs Vertical Scaling
- 
-Hasil eksperimen (parameter uji sama: 300 request, 30 thread):
- 
+
+Perbandingan seluruh skenario eksperimen dengan parameter identik (**300 request, 30 thread konkuren** ke `http://localhost:8080/`):
+
 | Skenario | Hit per instance | Error | Durasi | Rata-rata latensi |
 |---|---|---|---|---|
-| Horizontal 3 instance | 100 / 100 / 100 | 0 | 0,79 detik | 64,05 ms |
-| Horizontal 4 instance | 75 / 75 / 75 / 75 (dari `bukti/03-...`) | 0 | 1,34 detik | 123,40 ms ||
-| Vertical 1 instance besar (`--cpus=2 --memory=1g`) | ... *(dari `bukti/04-...`)* | ... | ... | ... |
-| Failover (`app2` dimatikan) | 150 / 0 / 150 (`app2` mati, dari `bukti/02-...`) | 0 | 4,21 detik | 413,27 ms |
- 
-> Baris dengan tanda `...` diisi dari hasil uji Orang 2 dan Orang 3. Kesimpulan di bawah harus disesuaikan dengan angka tersebut.
- 
-Untuk skenario *thundering herd* seperti TicketGo, horizontal scaling lebih tangguh. Argumen yang bisa dibuktikan dari eksperimen ini:
- 
-- **Beban terbagi, tidak ada satu titik yang menanggung semuanya.** Pada uji horizontal, tiap instance hanya menangani sepertiga request (100 dari 300). Pada vertical, seluruh 300 request menumpuk di satu instance.
-- **Ketahanan terhadap kegagalan.** Dengan 3 instance, jika satu instance mati, dua lainnya masih bisa melayani (dibuktikan lewat skenario failover). Pada vertical, instance tunggal yang mati berarti seluruh layanan mati.
-- **Skala bisa ditambah.** Menambah `app4` cukup dengan menambah instance baru, tanpa mengganti instance yang sedang berjalan. Vertical dibatasi ukuran satu mesin dan umumnya membutuhkan restart untuk mengubah resource.
+| Horizontal 3 instance | 100 / 100 / 100 (`bukti/01-...`) | 0 | 0,79 detik | 64,05 ms |
+| Horizontal 4 instance | 75 / 75 / 75 / 75 (`bukti/03-...`) | 0 | 1,34 detik | 123,40 ms |
+| Vertical 1 instance besar (`--cpus=2 --memory=1g`) | 300 (`app_vertical`, 100%, `bukti/04-...`) | 0 | 3,21 detik | 282,11 ms |
+| Failover (`app2` dimatikan) | 150 / 0 / 150 (`app2` mati, `bukti/02-...`) | 0 | 4,21 detik | 413,27 ms |
+
+Simulasi vertical scaling dijalankan secara terpisah memakai `docker-compose.vertical.yml` (`tugas10-app-vertical`, batas terverifikasi `NanoCpus=2000000000` / 2 CPU dan `Memory=1GiB`) pada port `8080` agar konfigurasi horizontal 4 instance di `docker-compose.yml` tetap utuh. Bukti: `bukti/04-vertical-resource.png` dan `bukti/04-vertical-loadtest.png`.
+
+**Analisis berbasis data eksperimen:**
+
+1. **Performa dan bottleneck pada satu proses tunggal.** Meskipun `app_vertical` diberi alokasi resource besar (2 CPU dan 1 GiB RAM) dan pemakaian memorinya sangat rendah (`15,78 MiB` menjadi `16,85 MiB`, atau hanya `1,65%` dari limit `1 GiB`), total durasinya mencapai **3,21 detik** dengan rata-rata latensi **282,11 ms**. Angka ini **~4,4× lebih lambat** dibanding Horizontal 3 instance (`64,05 ms`, durasi `0,79 detik`) dan **~2,3× lebih lambat** dibanding Horizontal 4 instance (`123,40 ms`, durasi `1,34 detik`). Penyebabnya: seluruh 300 request (30 thread konkuren) menumpuk pada satu socket listener dan satu proses `ThreadingHTTPServer` Python (antrean koneksi + kontensi GIL). Memperbesar CPU/RAM pada satu instance tidak otomatis menghilangkan bottleneck aplikasi di level proses.
+2. **Ketahanan terhadap kegagalan (*Single Point of Failure*).** Pada skenario horizontal, saat `app2` dimatikan di tengah pengujian (*failover*), Nginx tetap mengalihkan trafik ke `app1` dan `app3` sehingga **300 dari 300 request tetap sukses (0 error)** walau latensi naik ke `413,27 ms`. Sebaliknya, pada skenario vertical scaling hanya ada satu container `app_vertical`: jika container tersebut crash atau kehabisan file descriptor/thread saat lonjakan trafik, **100% layanan langsung mati** tanpa cadangan.
+3. **Elastisitas dan batas maksimal (*vertical ceiling*) untuk kasus TicketGo.** Pada studi kasus TicketGo (lonjakan **1 juta pengguna dalam 1 menit** / *thundering herd*), satu server raksasa tetap dibatasi kapasitas maksimum hardware tunggal (*vertical ceiling*), jumlah koneksi TCP simultan per mesin, serta membutuhkan *restart/downtime* setiap kali ingin menaikkan spesifikasi. Sebaliknya, arsitektur horizontal memungkinkan penambahan node baru (`app4`, `app5`, dst.) di belakang Load Balancer tanpa mengubah kode aplikasi dan langsung menurunkan beban per instance (terbukti pada uji 3 vs 4 instance: porsi per instance turun dari `33,3%` menjadi `25,0%`).
+
+**Kesimpulan:** Untuk skenario *thundering herd* seperti TicketGo, **Horizontal Scaling jauh lebih tangguh** daripada Vertical Scaling. Eksperimen membuktikan bahwa membagi beban ke beberapa instance di belakang Load Balancer menghasilkan latensi lebih rendah (`64,05–123,40 ms` vs `282,11 ms`), menghilangkan *single point of failure* (tetap `0 error` saat 1 instance mati), dan tidak terbentur batas fisik satu mesin tunggal. Vertical scaling tetap bermanfaat untuk menaikkan kapasitas dasar tiap node, tetapi tidak cukup berdiri sendiri menghadapi lonjakan jutaan pengguna secara bersamaan.

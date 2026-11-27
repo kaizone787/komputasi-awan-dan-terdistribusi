@@ -65,7 +65,27 @@
 - Dampak performa: durasi naik dari 0,79 detik menjadi 4,21 detik dan latensi rata-rata naik dari 64,05 ms menjadi 413,27 ms. Dugaan penyebabnya adalah Nginx sempat mencoba menghubungi `app2` yang sudah mati sebelum meneruskan request ke instance lain. Dugaan ini belum diverifikasi lewat log Nginx.
 
 ## Hasil Vertical Scaling (1 instance besar)
-- Latensi/kegagalan dibanding horizontal: ...
+**Konfigurasi:** File terpisah `docker-compose.vertical.yml` menjalankan 1 container (`tugas10-app-vertical`, `INSTANCE_ID=app_vertical`, port `8080:8000`) dengan batas `cpus: "2.0"` (`NanoCpus=2000000000`) dan `memory: 1g` (`1073741824` byte / `1GiB`), tanpa mengubah `docker-compose.yml` utama (4 instance).
+
+**Bukti:** `bukti/04-vertical-resource.png` dan `bukti/04-vertical-loadtest.png`
+![vertical-resource](bukti/04-vertical-resource.png)
+![vertical-loadtest](bukti/04-vertical-loadtest.png)
+
+| Metrik | Hasil |
+|---|---|
+| Hit `app_vertical` | 300 request (100,0%) |
+| Total sukses | 300 |
+| Error | 0 |
+| Total durasi (detik) | 3,21 |
+| Rata-rata latensi (ms) | 282,11 |
+| Penggunaan resource (`docker stats`) | CPU `0,01%`, RAM `15,78 MiB → 16,85 MiB / 1 GiB` (`1,65%`) |
+
+- Kendala saat setup vertical scaling:
+  1. Saat menjalankan `docker compose` pertama kali, muncul error `docker-credential-desktop: executable file not found in %PATH%` karena binary credential helper Docker Desktop belum masuk ke `%PATH%` sesi terminal. Solusinya menambahkan `C:\Program Files\Docker\Docker\resources\bin` ke `PATH` dan menjalankan `docker desktop start` terlebih dahulu.
+  2. Konfigurasi vertical dipisah ke `docker-compose.vertical.yml` dan container horizontal dimatikan dulu (`docker compose down`) agar tidak bentrok di port `8080`, sehingga `load_test.py` (300 request, 30 thread) dapat dijalankan persis sama tanpa modifikasi.
+- Observasi performa dibanding horizontal:
+  - Meski seluruh 300 request sukses (`0 error`) dan batas resource `2 CPU / 1 GiB RAM` hampir tidak terpakai (RAM hanya `16,85 MiB` atau `1,65%`), total durasi (`3,21 detik`) dan rata-rata latensi (`282,11 ms`) justru jauh lebih lambat dibanding Horizontal 3 instance (`0,79 detik` / `64,05 ms`, sekitar 4,4× lebih lambat) maupun Horizontal 4 instance (`1,34 detik` / `123,40 ms`, sekitar 2,3× lebih lambat).
+  - Hal ini menunjukkan bahwa pada satu proses tunggal (`ThreadingHTTPServer` di Python), bottleneck terjadi di tingkat proses dan antrean koneksi/thread tunggal (termasuk GIL dan manajemen 30 koneksi konkuren pada satu socket listener), bukan karena kekurangan kapasitas RAM/CPU mentah.
 
 ## Log Penggunaan AI (Level 2)
 
@@ -73,4 +93,4 @@
 
 | Tanggal | Tool AI | Prompt yang diberikan | Ringkasan saran/ide AI | Bagaimana diolah jadi tulisan/kode sendiri |
 |---|---|---|---|---|
-| ... | ... | ... | ... | ... |
+| 2026-11-27 | Gemini (Antigravity) | Minta bantuan menyusun kerangka pembagian tugas 4 orang secara bertahap (estafet satu arah) dan troubleshooting `docker-credential-desktop` saat menjalankan simulasi vertical scaling | Menyarankan pemisahan 4 tahap estafet beserta kontrak metrik seragam, memisahkan konfigurasi vertical ke `docker-compose.vertical.yml`, serta menambahkan folder `Docker\resources\bin` ke `PATH` | Alur kerja dipakai kelompok untuk membagi tugas 4 orang; konfigurasi vertical dijalankan lokal dengan Docker Desktop dan hasil metrik asli (`3,21 s` / `282,11 ms`) dianalisis langsung pada `JURNAL.md` dan `README.md` |

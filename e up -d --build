@@ -1,0 +1,86 @@
+[33mbfa03f7[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Selesaikan Tahap 1: load balancer 3 instance, load test, dan jurnal
+[33medf2e18[m[33m ([m[1;33mtag: [m[1;33mtugas-09-submit[m[33m)[m Tugas 9: rapikan format README, perbarui tabel kontribusi, dan lengkapi JURNAL
+[33mf156a59[m Tugas 9: tambah perbandingan alternatif yang ditolak (poin 4)
+[33m7d159ef[m Tugas 9: tambah analisis risiko, skenario tandingan, tabel kontribusi, dan jurnal risiko
+[33md1d2c76[m Menambahkan rekomendasi Service Model IaaS, PaaS, dan SaaS
+[33me48e4d0[m Tugas 9: tambah rekomendasi deployment model (poin 1)
+[33ma4a8741[m[33m ([m[1;33mtag: [m[1;33mtugas-07-submit[m[33m)[m Tugas 07: Fix format salah di JURNAL untuk bagian kesimpulan akhir dan alasan
+[33me6697d3[m Tugas 07: Update README dan JURNAL
+[33mc1fb667[m Tugas 07: Update readme, memperbaiki  poin 3 dan 4  di “Penjelasan titik perbaikan”
+[33me0c2f26[m Tugas 07: Menambah komentar untuk penjelasan TODO
+[33m302859d[m Tugas 07: upload code, bukti, dan JURNAL untuk Bagian 2 - Simulasi
+[33m0ad8a33[m Tugas 7: tambah sequence diagram Mermaid dan log AI
+[33m543fa4d[m Menambahkan analisis Client-Centric Consistency pada sistem FoodGo
+[33m3f2362c[m docs: tambah analisis model konsistensi (Tugas 7 poin 1)
+[33m46834f1[m[33m ([m[1;33mtag: [m[1;33mtugas-06-submit[m[33m)[m Tugas 6: perbaikan format penamaan bukti
+[33m19ee63d[m Tugas 6: Kerangka README dan analsisi DHT vs DNS, diagram ring mermaid, tabel kontribusi dan log AI
+[33m7fbeb43[m Tugas 6: leave mengahpus node dan memindahkan key, bukti skenario leave, analisis node keluar dari README
+[33m1a9cef2[m Tugas 6: join node (TODO 1,2,3) , bukti, dan jurnal skenario join
+[33m7bda37e[m Tugas 6: penelusuran manual lookup di README dan jurnal
+[33ma7b893c[m Tugas 6: implementasi register_kurir dan lookup
+[33mb7d6007[m Tugas 6: implementasi find_successor dengan wrap-around
+[33mf9dac8a[m[33m ([m[1;33mtag: [m[1;33mtugas-05-submit[m[33m)[m Tugas-05: Fix format penamaan bukti dan analisis README & Jurnal, + log penggunaan ai
+[33me50b049[m tugas-05: Fix & add Bukti skenario leader mati → re-election di skenario 2
+[33mcd0a869[m Tugas-05: Fix bukti tolak COORDINATOR dari node lebih rendah dan tambah timestamp
+[33m471c377[m Tugas-05: fix, tolak COORDINATOR dari node lebih rendah, tambah timestamp log.
+[33ma44ca10[m Tugas-05 update README dan input bukti
+[33ma374a9b[m Update node.py
+[33m36d6da8[m Tugas-05: docs: tambah draf Bagian 4 perbandingan Bully vs Ring, ZooKeeper, Raft
+[33m96dad4e[m Tugas-05: update TODO 2, TODO 3, dan perbaikan pembagian tugas
+[33m3d5f046[m[33m ([m[1;31morigin/feat/on-message[m[33m)[m Tugas-05: Update JURNAL.md catatan TODO 1 dan log AI
+[33mc4e2bab[m Tugas-05: Draf Bagian 2 README analisis jam fisik dan urutan pesanan
+[33m9ac3421[m Tugas-05: Pengerjaan on_message untuk pesan OK dan COORDINATOR
+[33m3350192[m Tugas-05: Pengerjaan on_message untuk pesan ELECTION
+[33m4335189[m Tugas-05: Inisialisasi state bersama bully algorithm di node.py
+[33m0b9aa34[m[33m ([m[1;33mtag: [m[1;33mtugas-04-submit[m[33m)[m Tugas-04:Merapihkan jurnal final fix
+[33mb2591e6[m Tugas-04: Merapihkan README.md
+[33m41ff6d0[m Tugas-04: Analisi tambahan jurnal.md
+[33m2e3bbe7[m Tugas-04: Update README.md, menambahkan hasil diskusi kelompok dan merapihkan format laporan
+[33mf166050[m Tugas-04: Update Jurnal.md, menambah analisis dan merapihkan laporan
+[33ma671cb0[m Tugas-04: Tambah bukti buat rpc
+[33m445dbe1[m Tugas-04: Update server.py-rpc
+[33ma7acf85[m Tugas-04:Fix client.py-rpc
+[33m519541d[m Tugas-04: Pengerjaan client.py-rpc
+[33mb75a6a9[m revisi bagian no 3
+[33m3ca02be[m pengerjaan jurnal dan readme
+[33mae30300[m Tugas-04: Tambah bukti uji pesan tidak hilang
+[33mdcf2841[m Tugas-04: Code untuk publisher.py, bukti pengujian, dan log AI
+[33ma5811cf[m Tugas-04: Code untuk consumer.py dan analisis rabbitmq sementara.
+[33m25b883d[m[33m ([m[1;33mtag: [m[1;33mtugas-03-submit[m[33m)[m Menambahkan Readme dan perbaikan penamaan gambar
+[33m0906be4[m Tugas-03: Update format Jurnal
+[33m80255d3[m Tugas-03: Update isi jurnal
+[33mb184a1f[m Merge branch 'main' of https://github.com/OnionDaGr81/komputasi-awan-dan-terdistribusi
+[33m1f5587d[m lengkapi analisis sistem di README dan dokumentasi proses di JURNAL
+[33m595d37a[m Tugas-03: Remove file redundan.
+[33mfed8805[m Tugas-03: Add kendala instalasi docker.
+[33m482a00a[m Tugas-03: Add bukti perbandingan docker vs lokal
+[33mf2537d0[m Tugas-03: init docker file
+[33m7615a78[m fix(simulator): atasi race condition menggunakan threading.Lock [Didit]
+[33m70c858f[m test(simulator): simulasikan race condition pada counter pesanan tanpa lock
+[33m11832a9[m Update order_simulator.py
+[33m067ae19[m[33m ([m[1;33mtag: [m[1;33mtugas-02-submit[m[33m)[m Tugas 2: Fix format penulisan
+[33mb118ca0[m Menambahkan bagian analisis Nomor 4 (Decoupling & Trade-off)
+[33mdca718b[m Tugas 2 : Penjelasan Alur Skenario
+[33mbda1d95[m Tugas 2:  Penjelasan alur skenario
+[33m9cc9199[m Tugas 2: Update isi jurnal
+[33mabe4dd3[m Update log penggunaan AI
+[33mb0a03be[m Tugas 2: Gambar diagram dari soal nomor 2
+[33mcfd721c[m Update JURNAL.md
+[33mdd1317a[m Update ANALISIS-TEMPLATE.md
+[33m2f1c922[m Update README.md
+[33m1d94695[m[33m ([m[1;33mtag: [m[1;33mtugas-01-submit[m[33m)[m update pitfall 2 dan penambahan log ai
+[33m23176c2[m Update JURNAL.md
+[33mc88f701[m Tugas 1: Update analsis pitfall 4 (Single point of failure)
+[33mb445891[m Merge branch 'main' of https://github.com/OnionDaGr81/komputasi-awan-dan-terdistribusi
+[33med4d64a[m Tugas 1: Finalisasi Kesimpulan analisa kelompok
+[33mbefbd11[m Update JURNAL.md
+[33m7b7908b[m Update ANALISIS-TEMPLATE.md
+[33m17678d6[m Tugas 1: Analisis tambahan untuk pitfall 4, serta merapikan teks.
+[33mf0e437f[m revisi sedikit bagian pitfall 1
+[33m98c69e2[m Tugas 1: Analisis Pitfall 2
+[33m2f7e092[m Tugas 1: Analisis Pitfall 4 dan log penggunaan AI
+[33m44fddfb[m jurnal
+[33m480734a[m pitfall 1
+[33meb098db[m Tugas 1: Merapikan template analisis
+[33m9091743[m[33m ([m[1;33mtag: [m[1;33mtugas-01[m[33m)[m Remove hardcoded credentials and local log path comments in bad_app.py to address Twelve-Factor App violations.
+[33m5bdf092[m Implementasi tugas 11-15: Tambahkan skrip otomasi provisioning, aplikasi Flask untuk PaaS, audit Twelve-Factor App, dan prototipe Smart City dengan RabbitMQ dan MinIO. Sertakan jurnal proses dan template laporan untuk setiap tugas.

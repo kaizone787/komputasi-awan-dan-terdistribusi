@@ -85,6 +85,34 @@ Request terbagi rata ke ketiga instance dan tidak ada yang menumpuk di satu inst
  
 Rata-rata latensi 64,05 ms tidak jauh dari beban simulasi di `app.py` yang memakan 50 ms per request (`time.sleep(0.05)`). Jadi tambahan waktu akibat Load Balancer relatif kecil pada skala uji ini.
 
+**Penambahan instance ke-4 (scale-up manual).** Service `app4` ditambahkan di `docker-compose.yml` dan di blok `upstream` Nginx, lalu load test diulang dengan parameter yang sama (300 request, 30 thread).
+
+| Instance | Jumlah request | Persentase |
+|---|---|---|
+| `app1` | 75 | 25,0% |
+| `app2` | 75 | 25,0% |
+| `app3` | 75 | 25,0% |
+| `app4` | 75 | 25,0% |
+| **Total** | **300** | error: **0** |
+
+Total durasi **1,34 detik** dan rata-rata latensi **123,40 ms**. Bukti: `bukti/03-horizontal-4-ps.png` dan `bukti/03-horizontal-4-loadtest.png`.
+
+**Perbandingan 3 vs 4 instance.**
+
+| Metrik | 3 instance | 4 instance |
+|---|---|---|
+| Request per instance | 100 / 100 / 100 | 75 / 75 / 75 / 75 |
+| Porsi beban per instance | 33,3% | 25,0% |
+| Error | 0 | 0 |
+| Durasi | 0,79 detik | 1,34 detik |
+| Rata-rata latensi | 64,05 ms | 123,40 ms |
+
+Setelah `app4` ditambahkan, Nginx otomatis memasukkannya ke dalam pembagian round-robin. Beban tiap instance turun dari 100 menjadi 75 request (dari 33,3% menjadi 25,0%) tanpa mengubah kode aplikasi maupun load tester, dan tetap tidak ada request yang gagal. Inilah manfaat utama horizontal scaling pada percobaan ini: kapasitas bertambah dengan menambah instance, dan beban per instance mengecil.
+
+Durasi dan latensi pada 4 instance justru lebih tinggi daripada 3 instance. Hasil ini tidak berarti 4 instance lebih lambat secara arsitektur. Penyebab yang paling masuk akal: beban tiap request kecil (simulasi `sleep(0.05)`) sehingga 3 instance sudah cukup untuk 30 koneksi, seluruh container berjalan di satu laptop yang berbagi CPU sehingga instance tambahan tidak menambah kapasitas fisik, dan kondisi mesin tiap sesi uji bisa berbeda. Manfaat kecepatan baru bisa dibuktikan pada mesin terpisah dengan beban yang jauh lebih besar.
+
+**Uji failover.** Saat `app2` dihentikan, 300 request tetap sukses (error 0) dan seluruhnya dialihkan ke `app1` (150) dan `app3` (150). Layanan tetap tersedia, tetapi durasi naik menjadi 4,21 detik dan latensi menjadi 413,27 ms. Bukti: `bukti/02-failover-stop-instance.png`.
+
 ### 2. Horizontal Scaling vs Vertical Scaling
  
 Hasil eksperimen (parameter uji sama: 300 request, 30 thread):
@@ -92,9 +120,9 @@ Hasil eksperimen (parameter uji sama: 300 request, 30 thread):
 | Skenario | Hit per instance | Error | Durasi | Rata-rata latensi |
 |---|---|---|---|---|
 | Horizontal 3 instance | 100 / 100 / 100 | 0 | 0,79 detik | 64,05 ms |
-| Horizontal 4 instance | ... *(dari `bukti/03-...`)* | ... | ... | ... |
+| Horizontal 4 instance | 75 / 75 / 75 / 75 (dari `bukti/03-...`) | 0 | 1,34 detik | 123,40 ms ||
 | Vertical 1 instance besar (`--cpus=2 --memory=1g`) | ... *(dari `bukti/04-...`)* | ... | ... | ... |
-| Failover (`app2` dimatikan) | ... *(dari `bukti/02-...`)* | ... | ... | ... |
+| Failover (`app2` dimatikan) | 150 / 0 / 150 (`app2` mati, dari `bukti/02-...`) | 0 | 4,21 detik | 413,27 ms |
  
 > Baris dengan tanda `...` diisi dari hasil uji Orang 2 dan Orang 3. Kesimpulan di bawah harus disesuaikan dengan angka tersebut.
  

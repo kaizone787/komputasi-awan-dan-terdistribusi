@@ -1,7 +1,12 @@
 # Jurnal Proses — Tugas 10
 
 ## Setup Nginx & multi-instance
-- Kendala saat konfigurasi upstream: ...
+- Kendala saat konfigurasi upstream:
+  1. Skeleton awal tidak menyertakan `app/Dockerfile`, padahal `docker-compose.yml` memakai `build: ./app`. Dockerfile dibuat sendiri (base `python:3.12-slim`, `WORKDIR /app`, `COPY app.py .`, menjalankan `python3 app.py`).
+  2. Format response `app/app.py` (`Ditangani oleh instance: <INSTANCE_ID>`) harus cocok persis dengan parser di `load_test.py`, sehingga ketiga file dikerjakan bersamaan.
+  3. Nama upstream di `nginx.conf` (`app_backend`) harus sama persis dengan yang dipakai di `proxy_pass http://app_backend;`.
+  4. Docker Compose menampilkan peringatan `the attribute 'version' is obsolete`. Peringatan ini tidak memengaruhi hasil, karena atribut `version` diabaikan.
+- Hasil setup: `docker compose ps` menampilkan 4 container berstatus `Up` (`app1`, `app2`, `app3`, `nginx`), dan Nginx membuka port `8080->80`. Bukti: `bukti/01-horizontal-3-ps.png`.
 
 ## Hasil Load Test Horizontal (3 instance)
 **Bukti:** `bukti/01-horizontal-3-ps.png` dan `bukti/01-horizontal-3-loadtest.png`

@@ -25,9 +25,6 @@
 - Distribusi request per instance: terbagi rata 100 : 100 : 100. Hal ini sesuai algoritma bawaan Nginx, yaitu *round-robin*, yang menyerahkan request ke backend secara bergiliran. Tidak ada request yang gagal.
 - Latensi 64,05 ms terdiri dari sekitar 50 ms beban simulasi (`time.sleep(0.05)` di `app.py`) ditambah sekitar 14 ms overhead Nginx, jaringan Docker, dan antrean thread.
 
----
-## Hasil Setelah Scale-up (4 instance)
-- Distribusi request per instance: 
 ## Hasil Load Test Horizontal (4 instance)
 **Bukti:** `bukti/03-horizontal-4-ps.png` dan `bukti/03-horizontal-4-loadtest.png`
 ![horizontal-4-ps](bukti/03-horizontal-4-ps.png)
@@ -45,7 +42,7 @@
 
 - Scale-up dilakukan dengan menambah service `app4` (`INSTANCE_ID=app4`, `PORT=8000`) di `docker-compose.yml`, memasukkan `app4` ke `depends_on` Nginx, dan menambah `server app4:8000;` pada blok upstream `nginx/nginx.conf`.
 - Distribusi request: terbagi rata 75 : 75 : 75 : 75 sesuai algoritma round-robin. Tidak ada request yang gagal.
-- Durasi (1,34 s) dan latensi (123,40 ms) lebih tinggi daripada pengujian 3 instance (0,79 s dan 64,05 ms). Penyebab yang mungkin: seluruh container berjalan di satu laptop sehingga berbagi CPU yang sama, dan kondisi mesin pada tiap sesi pengujian bisa berbeda. [Tulis kendala yang kamu alami, mis. error indentasi YAML di docker-compose.yml. Kalau tidak ada, tulis "tidak ada kendala berarti".]
+- Durasi (1,34 s) dan latensi (123,40 ms) lebih tinggi daripada pengujian 3 instance (0,79 s dan 64,05 ms). Penyebab yang mungkin: seluruh container berjalan di satu laptop sehingga berbagi CPU yang sama, dan kondisi mesin pada tiap sesi pengujian bisa berbeda. [Tidak ada kendala berarti selama penambahan.]
 
 ## Hasil Uji Failover (1 instance mati)
 **Bukti:** `bukti/02-failover-stop-instance.png`

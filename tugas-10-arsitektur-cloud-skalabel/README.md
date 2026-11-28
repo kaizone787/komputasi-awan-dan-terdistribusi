@@ -133,3 +133,36 @@ Simulasi vertical scaling dijalankan secara terpisah memakai `docker-compose.ver
 3. **Elastisitas dan batas maksimal (*vertical ceiling*) untuk kasus TicketGo.** Pada studi kasus TicketGo (lonjakan **1 juta pengguna dalam 1 menit** / *thundering herd*), satu server raksasa tetap dibatasi kapasitas maksimum hardware tunggal (*vertical ceiling*), jumlah koneksi TCP simultan per mesin, serta membutuhkan *restart/downtime* setiap kali ingin menaikkan spesifikasi. Sebaliknya, arsitektur horizontal memungkinkan penambahan node baru (`app4`, `app5`, dst.) di belakang Load Balancer tanpa mengubah kode aplikasi dan langsung menurunkan beban per instance (terbukti pada uji 3 vs 4 instance: porsi per instance turun dari `33,3%` menjadi `25,0%`).
 
 **Kesimpulan:** Untuk skenario *thundering herd* seperti TicketGo, **Horizontal Scaling jauh lebih tangguh** daripada Vertical Scaling. Eksperimen membuktikan bahwa membagi beban ke beberapa instance di belakang Load Balancer menghasilkan latensi lebih rendah (`64,05–123,40 ms` vs `282,11 ms`), menghilangkan *single point of failure* (tetap `0 error` saat 1 instance mati), dan tidak terbentur batas fisik satu mesin tunggal. Vertical scaling tetap bermanfaat untuk menaikkan kapasitas dasar tiap node, tetapi tidak cukup berdiri sendiri menghadapi lonjakan jutaan pengguna secara bersamaan.
+
+### 3. Keterbatasan Simulasi Lokal vs Auto-Scaling Cloud Nyata
+
+Simulasi Docker Compose yang dijalankan pada tugas ini berhasil membuktikan cara kerja dasar *load balancing* dan *horizontal scaling*, tetapi masih memiliki keterbatasan mendasar dibandingkan *auto-scaling* pada lingkungan cloud produksi seperti **AWS Auto Scaling Group (ASG)** atau **Kubernetes Horizontal Pod Autoscaler (HPA)**.
+
+**Keterbatasan utama simulasi lokal:**
+1. **Skalabilitas masih manual (*human-in-the-loop*).** Saat menambah kapasitas dari 3 menjadi 4 instance (`app4`), kami harus mengubah `docker-compose.yml` dan `nginx/nginx.conf` secara manual lalu menjalankan ulang container (`docker compose up -d --build`). Pada lonjakan trafik nyata yang terjadi dalam hitungan detik, intervensi manusia terlalu lambat dan berisiko menimbulkan *downtime* saat konfigurasi di-reload.
+2. **Terikat batas fisik satu mesin (*single host ceiling*).** Seluruh container (`app1`–`app4` dan `nginx`) berbagi CPU dan RAM dari satu laptop yang sama. Hal ini terlihat langsung pada data eksperimen kami: menambah `app4` memang menurunkan porsi beban per instance dari `33,3%` menjadi `25,0%`, tetapi durasi total justru naik dari `0,79 detik` menjadi `1,34 detik` (latensi `64,05 ms` → `123,40 ms`) karena tidak ada penambahan *compute* fisik baru. Di cloud nyata, instance baru dijalankan di host atau *Availability Zone* terpisah dari *resource pool* yang elastis.
+3. **Daftar backend statis dan tidak ada *scale-in* otomatis.** Alamat backend di blok `upstream` Nginx ditulis secara statis. Saat `app2` dimatikan pada uji failover, Nginx tetap sempat mencoba menghubunginya sebelum mengalihkan trafik ke `app1` dan `app3`, sehingga rata-rata latensi melonjak tajam dari `64,05 ms` menjadi `413,27 ms` (durasi `4,21 detik`). Selain itu, ketika trafik kembali sepi, container berlebih tidak berkurang secara otomatis sehingga boros sumber daya.
+
+**5 Komponen Utama agar Menjadi Auto-Scaling Otomatis:**
+1. **Metric Collector & Monitoring** (mis. *Amazon CloudWatch*, *Prometheus*): mengumpulkan metrik *real-time* seperti utilisasi CPU, memori, jumlah koneksi aktif, *request per second* (RPS), dan latensi dari setiap instance serta Load Balancer.
+2. **Auto-Scaler & Scaling Policy (Threshold + Cooldown)**: pengambil keputusan yang mengevaluasi metrik terhadap ambang batas (*threshold*), misalnya menambah instance jika CPU rata-rata > 70% selama 1 menit (*scale-out*) dan mengurangi instance jika CPU < 30% selama 5 menit (*scale-in*). Dilengkapi **cooldown period** untuk mencegah *flapping* (tambah-kurang instance berulang terlalu cepat).
+3. **Health Check (Liveness & Readiness Probe)**: pemeriksaan berkala (mis. ke endpoint `/health`) oleh Load Balancer dan orkestrator. Instance yang gagal merespons segera dikeluarkan dari rotasi trafik dan diganti secara otomatis (*self-healing*), sehingga lonjakan latensi saat failover seperti pada eksperimen kami (`413,27 ms`) dapat ditekan.
+4. **Dynamic Service Discovery / Target Group Registration**: pendaftaran otomatis (mis. *AWS Target Group*, *Kubernetes Service/Endpoints*, atau *Consul*) agar instance baru yang sudah siap (*ready*) langsung terdaftar di Load Balancer tanpa edit file konfigurasi dan tanpa restart manual.
+5. **Launch Template / Container Image Registry**: cetak biru standar berisi spesifikasi container/VM dan *immutable image* dari registry (mis. *Docker Hub*, *AWS ECR*) agar setiap instance baru yang dibuat identik, cepat menyala (*fast boot*), dan berjalan secara *stateless*.
+
+**Strategi Menghadapi Lonjakan *Thundering Herd* TicketGo (1 Juta Pengguna / Menit):**
+Karena waktu pembukaan penjualan tiket konser sudah diketahui sebelumnya, *reactive auto-scaling* biasa tidak cukup sebab *booting* ratusan instance membutuhkan waktu sementara lonjakan terjadi tepat di detik ke-0. Strategi yang tepat untuk TicketGo adalah menggabungkan:
+- **Scheduled / Predictive Scaling:** menaikkan jumlah *minimum instance* (*pre-warming*) 15–30 menit sebelum penjualan dibuka agar kapasitas sudah siap sebelum lonjakan tiba.
+- **Virtual Waiting Room & Rate Limiting / Queueing:** memasang antrean virtual di lapisan edge/CDN untuk menahan lonjakan 1 juta pengguna dan menyalurkannya masuk ke server aplikasi secara bertahap sesuai kapasitas aman.
+- **Caching & Pemisahan Beban:** menyajikan halaman statis dan informasi konser lewat CDN serta *in-memory cache* (Redis) agar server aplikasi fokus memproses transaksi inti (pemilihan kursi dan pembayaran).
+
+---
+
+## Tabel Kontribusi Kelompok
+
+| Nama | NIM | Kontribusi |
+|---|---|---|
+| Didit Septa Putra | 103072400071 | Melengkapi `app/app.py`, `nginx/nginx.conf`, dan `load_test.py`; membuat `app/Dockerfile`; menjalankan uji Horizontal 3 Instance; mendokumentasikan setup & hasil 3 instance di `JURNAL.md` |
+| Alif Rifqi Pratama | 103072400133 | Menjalankan uji Failover (stop `app2`); melakukan scale-up manual ke 4 instance (`app4`) di `docker-compose.yml` & `nginx/nginx.conf`; menjalankan uji Horizontal 4 Instance; menulis Analisis 1 di `README.md` & catatan di `JURNAL.md` |
+| Muhammad Chaesar Pratama | 103072400119 | Membuat konfigurasi `docker-compose.vertical.yml`; menjalankan eksperimen Vertical Scaling (`2 CPU / 1 GiB`); menulis Analisis 2 (Horizontal vs Vertical) di `README.md` & catatan di `JURNAL.md` |
+| Wirajalu Setyonegoro Wibowo | 103072400094 | Menulis Analisis 3 (Keterbatasan Simulasi vs Auto-Scaling Cloud Nyata & strategi TicketGo) serta Tabel Kontribusi di `README.md`; merapikan & melengkapi `JURNAL.md`; melakukan Final QA seluruh rubrik/bukti dan membuat git tag `tugas-10-submit` |

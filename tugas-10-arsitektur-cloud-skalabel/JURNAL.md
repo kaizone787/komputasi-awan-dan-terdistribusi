@@ -42,7 +42,7 @@
 
 - Scale-up dilakukan dengan menambah service `app4` (`INSTANCE_ID=app4`, `PORT=8000`) di `docker-compose.yml`, memasukkan `app4` ke `depends_on` Nginx, dan menambah `server app4:8000;` pada blok upstream `nginx/nginx.conf`.
 - Distribusi request: terbagi rata 75 : 75 : 75 : 75 sesuai algoritma round-robin. Tidak ada request yang gagal.
-- Durasi (1,34 s) dan latensi (123,40 ms) lebih tinggi daripada pengujian 3 instance (0,79 s dan 64,05 ms). Penyebab yang mungkin: seluruh container berjalan di satu laptop sehingga berbagi CPU yang sama, dan kondisi mesin pada tiap sesi pengujian bisa berbeda. [Tidak ada kendala berarti selama penambahan.]
+- Durasi (1,34 s) dan latensi (123,40 ms) lebih tinggi daripada pengujian 3 instance (0,79 s dan 64,05 ms). Penyebab yang mungkin: seluruh container berjalan di satu laptop sehingga berbagi CPU yang sama, dan kondisi mesin pada tiap sesi pengujian bisa berbeda. Tidak ada kendala berarti selama penambahan.
 
 ## Hasil Uji Failover (1 instance mati)
 **Bukti:** `bukti/02-failover-stop-instance.png`
@@ -57,7 +57,7 @@
 | Total durasi (detik) | 4,21 |
 | Rata-rata latensi (ms) | 413,27 |
 
-- Skenario: `app2` dihentikan dengan `docker compose stop app2` [tulis kapan: sebelum load test dimulai / saat load test berjalan], lalu `python3 load_test.py` dijalankan (300 request, 30 thread).
+- Skenario: `app2` dihentikan dengan `docker compose stop app2` sebelum `python3 load_test.py` dijalankan (300 request, 30 thread).
 - Perilaku pengalihan Nginx: seluruh 300 request berhasil dilayani. Trafik yang semula dibagi ke tiga instance dialihkan ke `app1` dan `app3`, masing-masing 150 request. Tidak ada error 502 yang tercatat.
 - Dampak performa: durasi naik dari 0,79 detik menjadi 4,21 detik dan latensi rata-rata naik dari 64,05 ms menjadi 413,27 ms. Dugaan penyebabnya adalah Nginx sempat mencoba menghubungi `app2` yang sudah mati sebelum meneruskan request ke instance lain. Dugaan ini belum diverifikasi lewat log Nginx.
 
@@ -90,4 +90,4 @@
 
 | Tanggal | Tool AI | Prompt yang diberikan | Ringkasan saran/ide AI | Bagaimana diolah jadi tulisan/kode sendiri |
 |---|---|---|---|---|
-| 2026-11-27 | Gemini (Antigravity) | Minta bantuan menyusun kerangka pembagian tugas 4 orang secara bertahap (estafet satu arah) dan troubleshooting `docker-credential-desktop` saat menjalankan simulasi vertical scaling | Menyarankan pemisahan 4 tahap estafet beserta kontrak metrik seragam, memisahkan konfigurasi vertical ke `docker-compose.vertical.yml`, serta menambahkan folder `Docker\resources\bin` ke `PATH` | Alur kerja dipakai kelompok untuk membagi tugas 4 orang; konfigurasi vertical dijalankan lokal dengan Docker Desktop dan hasil metrik asli (`3,21 s` / `282,11 ms`) dianalisis langsung pada `JURNAL.md` dan `README.md` |
+| 2026-11-27 | Gemini | Minta bantuan menyusun kerangka pembagian tugas 4 orang secara bertahap (estafet satu arah) dan troubleshooting `docker-credential-desktop` saat menjalankan simulasi vertical scaling | Menyarankan pemisahan 4 tahap estafet beserta kontrak metrik seragam, memisahkan konfigurasi vertical ke `docker-compose.vertical.yml`, serta menambahkan folder `Docker\resources\bin` ke `PATH` | Alur kerja dipakai kelompok untuk membagi tugas 4 orang; konfigurasi vertical dijalankan lokal dengan Docker Desktop dan hasil metrik asli (`3,21 s` / `282,11 ms`) dianalisis langsung pada `JURNAL.md` dan `README.md` |

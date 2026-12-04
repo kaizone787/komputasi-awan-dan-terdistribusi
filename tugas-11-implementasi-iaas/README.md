@@ -107,3 +107,29 @@ Detail ada di folder `bukti/`.
  
 - `bukti/01-build-image.png` — image berhasil dibangun dari `ubuntu:22.04` dengan `docker build --no-cache` tanpa error (10/10 langkah).
 - `bukti/02-otomasi-berjalan.png` — log menunjukkan backup awal saat startup, backup otomatis oleh cron tiap menit, dan retensi yang menghapus arsip lama mulai backup ke-6 (`Retensi: 1 arsip lama dihapus (disimpan 5 terbaru)`). `docker exec ... ls -l /data/backup` menampilkan tepat 5 arsip terbaru.
+
+## Analisis 1 - Mengapa Skenario Ini Termasuk IaaS
+
+Skenario kelompok adalah backup otomatis terjadwal pada sebuah "VM" berbasis Ubuntu 22.04. Skenario ini termasuk **IaaS (Infrastructure as a Service)**, bukan PaaS atau SaaS, karena yang disediakan hanyalah infrastruktur dasar, sedangkan sistem operasi, paket, dan otomasinya kita kelola sendiri.
+
+### Pembagian tanggung jawab
+
+| Lapisan | Dikelola oleh | Pada proyek ini |
+| --- | --- | --- |
+| Hardware fisik, jaringan, data center | Penyedia cloud | Laptop host dan Docker Desktop (analogi server fisik milik penyedia) |
+| Virtualisasi / hypervisor | Penyedia cloud | Docker Engine (analogi hypervisor di EC2) |
+| Sistem operasi | **Pengguna** | Image `ubuntu:22.04` yang dipilih sendiri di `Dockerfile` |
+| Paket dan konfigurasi | **Pengguna** | `cron`, `procps`, dan `tzdata` yang dipasang lewat `apt-get install` |
+| Aplikasi dan otomasi | **Pengguna** | `provision.sh`: folder data, jadwal cron, backup, dan retensi |
+| Data | **Pengguna** | Folder `/data/penting` dan arsip di `/data/backup` |
+
+Dalam skenario ini kita yang memilih OS, memasang paket, menulis script, mengatur jadwal cron, dan menentukan kebijakan retensi. Penyedia hanya menyediakan mesin virtual kosong. Pola ini sama dengan **EC2 user-data**: script dijalankan otomatis saat instance pertama menyala, mirip `ENTRYPOINT ["./provision.sh"]` yang berjalan saat container menyala.
+
+### Perbandingan dengan PaaS dan SaaS
+
+- **PaaS**: penyedia juga mengelola OS dan runtime, sehingga pengguna cukup mengunggah kode aplikasi (contoh: Heroku, Google App Engine). Pada proyek ini kita mengelola OS dan paket sendiri, jadi bukan PaaS.
+- **SaaS**: pengguna langsung memakai aplikasi jadi tanpa mengelola infrastruktur apa pun (contoh: Google Drive, yang punya fitur backup bawaan). Pada proyek ini kita membangun mekanisme backup sendiri, jadi bukan SaaS.
+
+### Bukti dari uji hapus baris
+
+Uji menghapus `mkdir -p` (`bukti/03-uji-hapus-baris.png`) menunjukkan bahwa kegagalan konfigurasi menjadi tanggung jawab pengguna. Tanpa baris itu, folder tidak terbentuk, script berhenti dengan `ERROR: script berhenti di baris 73`, dan backup tidak pernah berjalan. Di IaaS, penyedia hanya menjamin mesin virtual menyala. Tidak ada pihak lain yang memperbaiki script otomasi kita.

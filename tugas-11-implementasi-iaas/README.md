@@ -63,3 +63,47 @@ tugas-11-implementasi-iaas/
 Kebijakan **Level 2 (AI Assisted Idea Generation & Structuring)** berlaku — lihat [`../RUBRIK-UMUM.md`](../RUBRIK-UMUM.md). Boleh bertanya opsi skenario otomasi apa saja yang umum dipakai; **tidak boleh** meminta AI menuliskan isi `provision.sh` atau `Dockerfile` secara lengkap. Catat pemakaian AI di "Log Penggunaan AI" pada `JURNAL.md`.
 
 - `JURNAL.md` wajib menjelaskan fungsi tiap bagian `provision.sh` yang kalian tulis, termasuk apa yang terjadi jika salah satu baris dihapus (coba sendiri dan catat hasilnya).
+
+## Skenario yang Dipilih: Backup Otomatis Terjadwal
+ 
+Folder data penting perusahaan (`/data/penting`) di-backup berkala ke `/data/backup` dalam bentuk arsip `.tar.gz` bertimestamp. Penjadwalan memakai `cron`, dan backup lama dihapus otomatis (retensi) supaya disk tidak penuh. Begitu "VM" (container) menyala, otomasi langsung aktif, seperti *user data script* di EC2.
+
+### Cara Kerja
+ 
+1. **Dockerfile**: base image `ubuntu:22.04` (OS penuh, bukan `-slim`/`-alpine`), zona waktu `Asia/Jakarta`, install `cron`, `procps`, dan `tzdata` (`tar` dan `gzip` sudah ada di base image). `provision.sh` di-copy ke `/opt/provision`, dibersihkan dari karakter CR (pengaman bila ter-checkout dengan CRLF) dan diberi izin eksekusi, lalu dijadikan `ENTRYPOINT`.
+2. **provision.sh** punya dua mode dalam satu file:
+   - `./provision.sh` — mode provisioning saat container menyala: membuat folder sumber dan tujuan, mengisi data contoh bila folder kosong, mendaftarkan jadwal ke `/etc/cron.d/foodgo-backup`, menyalakan dan memverifikasi daemon `cron`, menjalankan satu backup awal, lalu menjaga container tetap hidup dengan `tail -F` pada log.
+   - `./provision.sh backup` — mode backup yang dipanggil cron: membuat arsip `backup-YYYYMMDD-HHMMSS.tar.gz`, memverifikasi arsip bisa dibaca, lalu menghapus arsip terlama dan menyisakan `BACKUP_KEEP` arsip terbaru.
+3. Semua log dicatat ke `/opt/provision/provision.log` dan tampil langsung di terminal.
+ 
+### Konfigurasi (override lewat `docker run -e NAMA=nilai`)
+ 
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `SOURCE_DIR` | `/data/penting` | Folder yang di-backup |
+| `BACKUP_DIR` | `/data/backup` | Folder tujuan arsip |
+| `BACKUP_SCHEDULE` | `* * * * *` | Jadwal cron (default tiap menit agar mudah didemokan; untuk produksi mis. `0 2 * * *` untuk harian jam 02.00) |
+| `BACKUP_KEEP` | `5` | Jumlah arsip terbaru yang disimpan |
+| `LOG_FILE` | `/opt/provision/provision.log` | Lokasi file log |
+ 
+## Cara Menjalankan
+ 
+```bash
+docker build -t foodgo-custom-vm .
+docker run --rm -it --name custom-vm foodgo-custom-vm
+```
+ 
+Di terminal lain, cek arsip backup yang terbentuk:
+ 
+```bash
+docker exec custom-vm ls -l /data/backup
+```
+ 
+Untuk menghentikan container: `docker stop custom-vm`.
+ 
+## Bukti Otomasi Berjalan
+ 
+Detail ada di folder `bukti/`.
+ 
+- `bukti/01-build-image.png` — image berhasil dibangun dari `ubuntu:22.04` dengan `docker build --no-cache` tanpa error (10/10 langkah).
+- `bukti/02-otomasi-berjalan.png` — log menunjukkan backup awal saat startup, backup otomatis oleh cron tiap menit, dan retensi yang menghapus arsip lama mulai backup ke-6 (`Retensi: 1 arsip lama dihapus (disimpan 5 terbaru)`). `docker exec ... ls -l /data/backup` menampilkan tepat 5 arsip terbaru.

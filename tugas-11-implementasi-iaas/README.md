@@ -112,6 +112,32 @@ Detail ada di folder `bukti/`.
 
 Skenario kelompok adalah backup otomatis terjadwal pada sebuah "VM" berbasis Ubuntu 22.04. Skenario ini termasuk **IaaS (Infrastructure as a Service)**, bukan PaaS atau SaaS, karena yang disediakan hanyalah infrastruktur dasar, sedangkan sistem operasi, paket, dan otomasinya kita kelola sendiri.
 
+## Analisis 2 - Perbedaan Docker Container vs VM Sungguhan & Keterbatasan Simulasi
+
+Meskipun pada tugas ini Docker digunakan untuk mensimulasikan "VM Linux kustom" berbasis `ubuntu:22.04`, secara arsitektur container bukanlah mesin virtual (VM) sungguhan.
+
+### 1. Perbandingan Arsitektur & Isolasi
+
+| Aspek | Docker Container (Simulasi Tugas Ini) | VM Sungguhan (IaaS Asli, mis. AWS EC2 / VirtualBox) |
+| --- | --- | --- |
+| **Arsitektur** | Berjalan di atas Docker Engine dan **berbagi kernel** dengan OS host (pada laptop Windows, menumpang kernel Linux milik WSL2). | Berjalan di atas **hypervisor** (KVM, Nitro, VMware) dengan **guest OS dan kernel sendiri** yang terpisah sepenuhnya. |
+| **Isolasi** | Isolasi level proses menggunakan fitur kernel Linux (*namespaces* dan *cgroups*). | Isolasi penuh level perangkat keras virtual (CPU, RAM, disk, dan kernel terpisah). |
+| **Ukuran & Overhead** | Ringan (image `foodgo-custom-vm` hanya puluhan MB, tanpa overhead kernel tambahan). | Besar (ukuran disk image GB-an karena memuat kernel dan sistem OS utuh, overhead RAM/CPU lebih tinggi). |
+| **Waktu Boot** | Hitungan detik (begitu `docker run` dieksekusi, `provision.sh` langsung jalan). | Lebih lambat (puluhan detik hingga menit karena harus melewati proses *booting* kernel dan *init system*). |
+
+### 2. Kesesuaian Use Case
+
+- **Kapan Container Lebih Tepat:** Cocok untuk arsitektur *microservice*, pipeline CI/CD, lingkungan *development* yang portabel, serta skrip otomasi ringan seperti skenario backup FoodGo ini yang hanya membutuhkan *user-space tools* (`cron`, `tar`, `gzip`) dengan *startup* cepat dan konsumsi resource minimal.
+- **Kapan VM Mutlak Dibutuhkan:** Diperlukan saat membutuhkan isolasi keamanan multi-tenant yang ketat (agar celah di satu tenant tidak menembus kernel host), menjalankan aplikasi *legacy* yang bergantung pada versi kernel tertentu, atau menjalankan sistem operasi yang berbeda total dari host (misalnya menjalankan Windows Server di atas host Linux).
+
+### 3. Keterbatasan Simulasi Docker sebagai IaaS
+
+Mengacu langsung pada implementasi `Dockerfile` dan kendala nyata yang tercatat di `JURNAL.md`, simulasi Docker ini memiliki beberapa keterbatasan dibanding VM IaaS sungguhan:
+
+1. **Tetap Menumpang Kernel Host/WSL2:** Meskipun `Dockerfile` memakai base image penuh `FROM ubuntu:22.04` (bukan `-slim`/`-alpine`), image tersebut hanya menyediakan *user-space* Ubuntu, bukan kernel Linux mandiri. Jika perusahaan butuh memuat modul kernel kustom (*kernel module*), *tuning* parameter `sysctl` tingkat rendah, atau OS guest berbeda arsitektur/kernel dari host, Docker tidak akan cukup.
+2. **Tidak Ada `systemd` Penuh & Perilaku PID 1:** Di VM Ubuntu asli, `systemd` berjalan sebagai PID 1 untuk mengelola *daemon* latar belakang (seperti `cron`) dan menangani sinyal *shutdown* dengan rapi. Di container ini, `provision.sh` menjadi PID 1—akibatnya (seperti tercatat di `JURNAL.md`), kami harus menyalakan `cron` secara manual, menjaga container tetap hidup memakai trik `exec tail -n 0 -F "$LOG_FILE"`, dan tombol `Ctrl+C` tidak bisa menghentikan container karena PID 1 tidak menangani sinyal tersebut secara default.
+3. **Keterbatasan Environment & Kontrol Jaringan:** Seperti terlihat pada kendala `cron` di `JURNAL.md`, *environment variable* container tidak otomatis diwarisi *daemon* sehingga harus ditulis ulang ke `/etc/cron.d/foodgo-backup`. Selain itu, untuk kebutuhan IaaS tingkat lanjut seperti kontrol jaringan level L2/L3 (VLAN, *custom routing table*, *firewall* kernel penuh), VM sungguhan tetap tidak tergantikan oleh container.
+
 ### Pembagian tanggung jawab
 
 | Lapisan | Dikelola oleh | Pada proyek ini |

@@ -73,4 +73,4 @@ Setelah pengujian, `provision.sh` dikembalikan ke kondisi semula dengan `git che
 
 | Tanggal | Tool AI | Prompt yang diberikan | Ringkasan saran/ide AI | Bagaimana diolah jadi tulisan/kode sendiri |
 |---|---|---|---|---|
-| ... | ... | ... | ... | ... |
+| 2026-12-05 | Gemini | Meminta bantuan menyusun kerangka perbandingan Docker Container vs VM sungguhan serta mengaitkan keterbatasan simulasi Docker dengan Dockerfile dan kendala di JURNAL.md | Memberikan poin perbandingan arsitektur, use case, dan daftar keterbatasan (shared kernel WSL2, ketiadaan systemd/PID 1, dan kontrol jaringan) | Menyusun ulang penjelasan dengan bahasa sendiri serta menghubungkannya langsung ke temuan nyata di JURNAL.md (kendala Ctrl+C, cron manual, dan tail -F) |

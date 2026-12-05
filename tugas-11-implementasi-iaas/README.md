@@ -112,6 +112,28 @@ Detail ada di folder `bukti/`.
 
 Skenario kelompok adalah backup otomatis terjadwal pada sebuah "VM" berbasis Ubuntu 22.04. Skenario ini termasuk **IaaS (Infrastructure as a Service)**, bukan PaaS atau SaaS, karena yang disediakan hanyalah infrastruktur dasar, sedangkan sistem operasi, paket, dan otomasinya kita kelola sendiri.
 
+### Pembagian tanggung jawab
+
+| Lapisan | Dikelola oleh | Pada proyek ini |
+| --- | --- | --- |
+| Hardware fisik, jaringan, data center | Penyedia cloud | Laptop host dan Docker Desktop (analogi server fisik milik penyedia) |
+| Virtualisasi / hypervisor | Penyedia cloud | Docker Engine (analogi hypervisor di EC2) |
+| Sistem operasi | **Pengguna** | Image `ubuntu:22.04` yang dipilih sendiri di `Dockerfile` |
+| Paket dan konfigurasi | **Pengguna** | `cron`, `procps`, dan `tzdata` yang dipasang lewat `apt-get install` |
+| Aplikasi dan otomasi | **Pengguna** | `provision.sh`: folder data, jadwal cron, backup, dan retensi |
+| Data | **Pengguna** | Folder `/data/penting` dan arsip di `/data/backup` |
+
+Dalam skenario ini kita yang memilih OS, memasang paket, menulis script, mengatur jadwal cron, dan menentukan kebijakan retensi. Penyedia hanya menyediakan mesin virtual kosong. Pola ini sama dengan **EC2 user-data**: script dijalankan otomatis saat instance pertama menyala, mirip `ENTRYPOINT ["./provision.sh"]` yang berjalan saat container menyala.
+
+### Perbandingan dengan PaaS dan SaaS
+
+- **PaaS**: penyedia juga mengelola OS dan runtime, sehingga pengguna cukup mengunggah kode aplikasi (contoh: Heroku, Google App Engine). Pada proyek ini kita mengelola OS dan paket sendiri, jadi bukan PaaS.
+- **SaaS**: pengguna langsung memakai aplikasi jadi tanpa mengelola infrastruktur apa pun (contoh: Google Drive, yang punya fitur backup bawaan). Pada proyek ini kita membangun mekanisme backup sendiri, jadi bukan SaaS.
+
+### Bukti dari uji hapus baris
+
+Uji menghapus `mkdir -p` (`bukti/03-uji-hapus-baris.png`) menunjukkan bahwa kegagalan konfigurasi menjadi tanggung jawab pengguna. Tanpa baris itu, folder tidak terbentuk, script berhenti dengan `ERROR: script berhenti di baris 73`, dan backup tidak pernah berjalan. Di IaaS, penyedia hanya menjamin mesin virtual menyala. Tidak ada pihak lain yang memperbaiki script otomasi kita.
+
 ## Analisis 2 - Perbedaan Docker Container vs VM Sungguhan & Keterbatasan Simulasi
 
 Meskipun pada tugas ini Docker digunakan untuk mensimulasikan "VM Linux kustom" berbasis `ubuntu:22.04`, secara arsitektur container bukanlah mesin virtual (VM) sungguhan.
@@ -138,24 +160,44 @@ Mengacu langsung pada implementasi `Dockerfile` dan kendala nyata yang tercatat 
 2. **Tidak Ada `systemd` Penuh & Perilaku PID 1:** Di VM Ubuntu asli, `systemd` berjalan sebagai PID 1 untuk mengelola *daemon* latar belakang (seperti `cron`) dan menangani sinyal *shutdown* dengan rapi. Di container ini, `provision.sh` menjadi PID 1—akibatnya (seperti tercatat di `JURNAL.md`), kami harus menyalakan `cron` secara manual, menjaga container tetap hidup memakai trik `exec tail -n 0 -F "$LOG_FILE"`, dan tombol `Ctrl+C` tidak bisa menghentikan container karena PID 1 tidak menangani sinyal tersebut secara default.
 3. **Keterbatasan Environment & Kontrol Jaringan:** Seperti terlihat pada kendala `cron` di `JURNAL.md`, *environment variable* container tidak otomatis diwarisi *daemon* sehingga harus ditulis ulang ke `/etc/cron.d/foodgo-backup`. Selain itu, untuk kebutuhan IaaS tingkat lanjut seperti kontrol jaringan level L2/L3 (VLAN, *custom routing table*, *firewall* kernel penuh), VM sungguhan tetap tidak tergantikan oleh container.
 
-### Pembagian tanggung jawab
+## Analisis 3 - Estimasi Deployment ke VM Cloud Sungguhan (AWS EC2)
 
-| Lapisan | Dikelola oleh | Pada proyek ini |
-| --- | --- | --- |
-| Hardware fisik, jaringan, data center | Penyedia cloud | Laptop host dan Docker Desktop (analogi server fisik milik penyedia) |
-| Virtualisasi / hypervisor | Penyedia cloud | Docker Engine (analogi hypervisor di EC2) |
-| Sistem operasi | **Pengguna** | Image `ubuntu:22.04` yang dipilih sendiri di `Dockerfile` |
-| Paket dan konfigurasi | **Pengguna** | `cron`, `procps`, dan `tzdata` yang dipasang lewat `apt-get install` |
-| Aplikasi dan otomasi | **Pengguna** | `provision.sh`: folder data, jadwal cron, backup, dan retensi |
-| Data | **Pengguna** | Folder `/data/penting` dan arsip di `/data/backup` |
+Jika skenario otomasi **Backup Otomatis Terjadwal** (`cron`, `tar`, `gzip`, `Ubuntu 22.04 LTS`) dipindahkan dari simulasi Docker lokal ke layanan IaaS sungguhan seperti **Amazon Web Services (AWS EC2)**, kebutuhan spesifikasinya tetap sangat ringan karena hanya menjalankan tugas latar belakang periodik tanpa beban *web server* atau *database* berat.
 
-Dalam skenario ini kita yang memilih OS, memasang paket, menulis script, mengatur jadwal cron, dan menentukan kebijakan retensi. Penyedia hanya menyediakan mesin virtual kosong. Pola ini sama dengan **EC2 user-data**: script dijalankan otomatis saat instance pertama menyala, mirip `ENTRYPOINT ["./provision.sh"]` yang berjalan saat container menyala.
+### 1. Kebutuhan Spesifikasi Instance
 
-### Perbandingan dengan PaaS dan SaaS
+- **Tipe Instance:** **AWS EC2 `t2.micro`** (1 vCPU, 1 GiB RAM) atau **`t3.micro`** (2 vCPU, 1 GiB RAM). Untuk region yang lebih baru seperti Jakarta (`ap-southeast-3`), AWS menyediakan generasi `t3.micro` karena keluarga `t2` tidak tersedia.
+- **Sistem Operasi:** **Ubuntu Server 22.04 LTS** (64-bit x86), selaras dengan base image di `Dockerfile` (namun di EC2 sudah memakai kernel Linux penuh dan `systemd`, sehingga `cron` dan *user-data script* berjalan langsung tanpa trik `exec tail -F`).
+- **Penyimpanan (EBS):** **Amazon EBS `gp3` 20–30 GB** untuk root OS, log `/opt/provision/provision.log`, folder sumber `/data/penting`, dan arsip hasil kompresi di `/data/backup`.
 
-- **PaaS**: penyedia juga mengelola OS dan runtime, sehingga pengguna cukup mengunggah kode aplikasi (contoh: Heroku, Google App Engine). Pada proyek ini kita mengelola OS dan paket sendiri, jadi bukan PaaS.
-- **SaaS**: pengguna langsung memakai aplikasi jadi tanpa mengelola infrastruktur apa pun (contoh: Google Drive, yang punya fitur backup bawaan). Pada proyek ini kita membangun mekanisme backup sendiri, jadi bukan SaaS.
+### 2. Cakupan AWS Free Tier
 
-### Bukti dari uji hapus baris
+Pada akun AWS baru (12 bulan pertama):
+- **Compute:** **750 jam/bulan** untuk instance Linux `t2.micro` atau `t3.micro` (tergantung kelayakan Free Tier per region). Karena 1 bulan rata-rata berdurasi `730 jam` (24 jam × 30,4 hari), menjalankan 1 VM penuh 24/7 masih masuk batas gratis.
+- **Storage & Transfer:** Kuota Free Tier mencakup hingga **30 GB** EBS General Purpose (`gp2`/`gp3`) serta batas transfer keluar (*data transfer out*) bulanan. Artinya, selama konfigurasi tetap 1 VM dengan disk ≤ 30 GB dan masih dalam periode 12 bulan, biaya dasar VM bernilai **\$0/bulan**.
 
-Uji menghapus `mkdir -p` (`bukti/03-uji-hapus-baris.png`) menunjukkan bahwa kegagalan konfigurasi menjadi tanggung jawab pengguna. Tanpa baris itu, folder tidak terbentuk, script berhenti dengan `ERROR: script berhenti di baris 73`, dan backup tidak pernah berjalan. Di IaaS, penyedia hanya menjamin mesin virtual menyala. Tidak ada pihak lain yang memperbaiki script otomasi kita.
+### 3. Estimasi Kasar Biaya Bulanan Jika Keluar dari Batas Free Tier
+
+Jika masa Free Tier 12 bulan sudah berakhir atau sistem melebihi batas kuota, estimasi biaya bulanan (*On-Demand*, asumsi VM menyala 24/7 = **730 jam/bulan**, referensi region terdekat **Singapore `ap-southeast-1`** dan **Jakarta `ap-southeast-3`**):
+
+| Komponen | Opsi A (`t2.micro`, Singapore) | Opsi B (`t3.micro`, Singapore / Jakarta) |
+|---|---|---|
+| **Compute EC2 Linux On-Demand (730 jam)** | ~\$0,0146/jam × 730 = **\$10,66/bulan** | ~\$0,0132/jam × 730 = **\$9,64/bulan** |
+| **Storage EBS `gp3` (mis. 20 GB)** | ~\$0,096/GB × 20 = **\$1,92/bulan** | ~\$0,096/GB × 20 = **\$1,92/bulan** |
+| **Storage EBS `gp3` (mis. 30 GB)** | ~\$0,096/GB × 30 = **\$2,88/bulan** | ~\$0,096/GB × 30 = **\$2,88/bulan** |
+| **Total Estimasi Dasar (20–30 GB)** | **\$12,58 – \$13,54 / bulan** | **\$11,56 – \$12,52 / bulan** |
+
+**Catatan biaya tambahan & efisiensi:**
+- Angka di atas belum termasuk biaya tambahan apabila instance memakai **alamat IPv4 publik** (dapat dihindari dengan mengakses VM melalui *AWS Systems Manager Session Manager* atau IPv6), biaya **EBS Snapshot / S3** jika arsip backup ikut disalin ke luar VM, serta biaya *data transfer out* ke internet.
+- Dengan asumsi kurs sekitar Rp15.500–Rp16.000/USD, biaya operasional VM cloud sungguhan pasca Free Tier berkisar **Rp180.000–Rp220.000 per bulan**. Jika jadwal backup hanya berjalan beberapa menit per hari (mis. `0 2 * * *`) dan VM tidak harus hidup 24 jam, biaya compute dapat ditekan jauh lebih murah dengan menghentikan (*stop*) instance di luar jam kerja atau memakai penjadwalan serverless/EventBridge.
+
+---
+
+## Tabel Kontribusi Kelompok
+
+| Nama | NIM | Kontribusi |
+|---|---|---|
+| Didit Septa Putra | 103072400071 | Menentukan skenario **Backup Otomatis Terjadwal**; melengkapi `Dockerfile` (`ubuntu:22.04`) dan `provision.sh` (`cron` + retensi 5 arsip); membangun & menguji container dengan bukti `01-build-image.png` & `02-otomasi-berjalan.png`; menulis bagian awal `JURNAL.md` & cara menjalankan di `README.md` |
+| Alif Rifqi Pratama | 103072400133 | Melakukan eksperimen wajib hapus baris (`mkdir -p` & `set -euo pipefail`) dengan bukti `03-uji-hapus-baris.png`; menuliskan penjelasan fungsi tiap blok `provision.sh` & kendala Tahap 2 di `JURNAL.md`; menulis **Analisis 1** (mengapa termasuk IaaS, shared responsibility, PaaS/SaaS) di `README.md` |
+| Wirajalu Setyonegoro Wibowo | 103072400094 | Menulis **Analisis 2** (perbandingan arsitektur & isolasi Docker Container vs VM sungguhan, kesesuaian use case, serta keterbatasan simulasi Docker sebagai IaaS terkait kernel WSL2, PID 1/`systemd`, & env cron) di `README.md`; mencatat Log Penggunaan AI di `JURNAL.md` |
+| Muhammad Chaesar Pratama | 103072400119 | Merapikan urutan struktur **Analisis 1 & Analisis 2** di `README.md`; menulis **Analisis 3** (spesifikasi EC2 `t2.micro`/`t3.micro`, cakupan Free Tier, & estimasi biaya pasca Free Tier) serta **Tabel Kontribusi Kelompok**; melengkapi Log Penggunaan AI di `JURNAL.md`; melakukan Final QA & membuat git tag `tugas-11-submit` |

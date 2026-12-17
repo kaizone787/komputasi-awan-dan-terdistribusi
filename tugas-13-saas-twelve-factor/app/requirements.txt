@@ -1,0 +1,10 @@
+# Factor II - Dependencies: semua paket eksternal dideklarasikan dengan versi terkunci (==)
+
+# Dependency langsung (diimpor oleh fixed_app.py)
+requests==2.32.5
+
+# Dependency turunan dari requests (dikunci juga agar build selalu reproducible)
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.1

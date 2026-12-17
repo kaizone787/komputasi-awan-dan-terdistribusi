@@ -1,10 +1,30 @@
 # Jurnal Proses — Tugas 13
 
 ## Proses audit
-- Pelanggaran yang ditemukan pertama kali vs yang baru ketemu setelah diskusi ulang: ...
+- Pelanggaran yang ditemukan pertama kali vs yang baru ketemu setelah diskusi ulang:
+  - **Ditemukan pertama kali (Orang 1, audit awal `bad_app.py`):**
+    - Factor III: `DATABASE_URL` berisi username dan password database yang ditulis langsung di kode, dan `PAYMENT_API_KEY` berupa kunci live (`sk_live_...`) yang juga hardcoded. Endpoint payment gateway (`https://api.paymentgateway.example.com/v1/notify`) ikut tertanam di dalam fungsi.
+    - Factor III: `LOG_PATH = "/Users/developer-a/foodgo/logs/app.log"` menunjuk ke folder pribadi satu developer, jadi gagal di mesin lain.
+    - Factor II: `requests` diimpor tetapi tidak ada `requirements.txt` atau daftar versi di mana pun.
+  - **Temuan tambahan saat membaca ulang kode:** `print(f"Menghubungkan ke database: {DATABASE_URL}")` menampilkan password database ke terminal, sehingga password bisa bocor lewat log. `requests.post(...)` juga tidak memakai `timeout`, sehingga bisa menggantung tanpa batas jika gateway tidak merespons.
+  - **Baru ketemu setelah diskusi ulang kelompok:** (diisi anggota berikutnya setelah tahap Orang 2–4 selesai)
 
 ## Proses perbaikan
-- Kendala saat membuat `fixed_app.py`: ...
+- Kendala saat membuat `fixed_app.py`:
+  - Menentukan perilaku jika variabel kosong. Dipilih fail-fast: aplikasi berhenti dengan `sys.exit` dan pesan yang menyebut nama variabel yang belum diset, tanpa nilai cadangan untuk kredensial.
+  - Menentukan lokasi log yang portabel. Path hardcoded diganti `LOG_PATH` (env var, opsional) dengan default `logs/app.log` relatif terhadap lokasi `fixed_app.py` (memakai `os.path`), dan folder dibuat otomatis jika belum ada.
+  - Endpoint payment gateway dipindah ke env var `PAYMENT_API_URL` agar bisa berbeda antara dev, staging, dan produksi.
+  - Password pada `DATABASE_URL` disamarkan (`***`) saat ditampilkan.
+  - `requirements.txt` mengunci `requests==2.32.5` beserta dependency turunannya (certifi, charset-normalizer, idna, urllib3) agar instalasi reproducible. Folder `venv/`, `logs/`, dan `.env` dimasukkan ke `.gitignore` agar tidak ter-commit.
+- Kendala saat uji lokal dan pengambilan bukti (Windows, Python 3.14.3):
+  - Perintah `cd` sempat gagal karena path contoh dari petunjuk ikut diketik apa adanya. Setelah repo di folder OneDrive ditemukan, `git pull origin main` berjalan normal (`Already up to date`).
+  - Pembuatan venv sempat gagal karena salah ketik `py -mv venv venv` (seharusnya `py -m venv venv`). Setelah diperbaiki, venv aktif dan prompt berawalan `(venv)`.
+  - Prompt Command Prompt Windows hanya menampilkan path, bukan `user@hostname`. Agar memenuhi ketentuan HANDBOOK, `whoami` (`asus17\dsept`) dan `hostname` (`Asus17`) dijalankan di layar yang sama sebelum perintah utama pada kedua screenshot.
+  - Di Command Prompt, environment variable diset dengan `set NAMA=nilai` tanpa tanda kutip (kutip akan ikut terbaca sebagai bagian nilai). Variabel hanya berlaku di jendela terminal yang sama.
+  - `.gitignore` dibuat lewat perintah `echo` agar tidak tersimpan sebagai `.gitignore.txt`.
+- Hasil uji lokal:
+  - `pip install -r app\requirements.txt` berhasil tanpa error (bukti 01-install-dependencies).
+  - `python app\fixed_app.py` dengan env var dummy menampilkan URL database dengan password `***`, menulis log ke `app\logs\app.log`, dan isi log `Aplikasi dimulai` terbaca (bukti 02-run-fixed-app).
 
 ## Log Penggunaan AI (Level 2)
 

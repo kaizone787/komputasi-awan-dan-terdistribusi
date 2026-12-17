@@ -26,6 +26,21 @@
   - `pip install -r app\requirements.txt` berhasil tanpa error (bukti 01-install-dependencies).
   - `python app\fixed_app.py` dengan env var dummy menampilkan URL database dengan password `***`, menulis log ke `app\logs\app.log`, dan isi log `Aplikasi dimulai` terbaca (bukti 02-run-fixed-app).
 
+  ## Proses audit (review ulang)
+- Membandingkan app/bad_app.py dengan app/fixed_app.py dan app/requirements.txt.
+- Factor II: bad_app.py memakai requests tanpa deklarasi dependency. Perbaikannya berupa requirements.txt yang mengunci     requests==2.32.5 beserta dependency turunannya.
+- Temuan baru setelah memeriksa ulang: catat_log di bad_app.py tidak membuat folder log jika belum ada dan tidak menentukan encoding file. Di fixed_app.py, folder dibuat dengan os.makedirs dan file ditulis dengan encoding UTF-8.
+
+## Uji tanpa environment variable
+- Menjalankan app/fixed_app.py tanpa DATABASE_URL, PAYMENT_API_KEY, dan PAYMENT_API_URL di laptop LAPTOP-GQD0N8AO.
+- Hasil: "ERROR: environment variable wajib belum diset: DATABASE_URL, PAYMENT_API_KEY, PAYMENT_API_URL", disertai petunjuk untuk menyetel variabel lalu menjalankan ulang.
+- Kesimpulan: aplikasi fail-fast, yaitu berhenti dengan pesan yang jelas tanpa memakai kredensial cadangan.
+- Bukti: bukti/03-uji-tanpa-env.png
+- Kendala: [isi kendala, atau "tidak ada"]
+
+## Laporan audit
+- Mengisi bagian Factor II dan Ringkasan Perubahan di AUDIT-TEMPLATE.md.
+
 ## Log Penggunaan AI (Level 2)
 
 > Wajib diisi sesuai kebijakan Level 2 di [`../RUBRIK-UMUM.md`](../RUBRIK-UMUM.md). Tulis "Tidak memakai AI" pada baris pertama jika memang tidak dipakai. Hanya untuk brainstorming ide/outline — bukan untuk kode/analisis/teks akhir.

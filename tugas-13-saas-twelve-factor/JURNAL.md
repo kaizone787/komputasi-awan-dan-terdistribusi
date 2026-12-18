@@ -47,4 +47,4 @@
 
 | Tanggal | Tool AI | Prompt yang diberikan | Ringkasan saran/ide AI | Bagaimana diolah jadi tulisan/kode sendiri |
 |---|---|---|---|---|
-| ... | ... | ... | ... | ... |
+| 2026-12-18 | Gemini | "Jelaskan konsep umum Factor III (Config) pada Twelve-Factor App dan berikan kerangka poin argumen mengapa environment variable lebih baik daripada hardcoding beserta contoh skenario risiko secara umum" | Penjelasan umum pemisahan kode dengan konfigurasi deployment serta outline struktur argumen (keamanan kredensial, fleksibilitas rotasi, dan contoh risiko kebocoran repo serta konflik lingkungan dev/staging/prod) | Memeriksa sendiri perbedaan `bad_app.py` dan `fixed_app.py` untuk mengidentifikasi variabel spesifik (`DATABASE_URL`, `PAYMENT_API_KEY`, `PAYMENT_API_URL`, `LOG_PATH`) |

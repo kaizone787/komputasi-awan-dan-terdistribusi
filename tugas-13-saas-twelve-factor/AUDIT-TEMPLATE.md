@@ -15,12 +15,26 @@
 
 **Perbaikan:** requests dideklarasikan di app/requirements.txt dengan versi terkunci (requests==2.32.5), lalu dipasang dengan pip install -r app/requirements.txt.
 
+## Factor III — Config
 
-**Temuan 1:** [kredensial/endpoint apa yang hardcoded?]
-**Perbaikan 1:** [bagaimana caranya lewat environment variable]
+**Temuan 1:** Kredensial dan endpoint layanan eksternal ditulis langsung (hardcoded) di dalam `app/bad_app.py`, yaitu:
+- `DATABASE_URL = "postgresql://admin:SuperSecret123@db.internal.foodgo.com:5432/orders"` (memuat username dan password database secara terbuka).
+- `PAYMENT_API_KEY = "sk_live_4f9a8b2c1d3e4f5a6b7c8d9e0f1a2b3c"` (API key produksi/live).
+- Endpoint payment gateway `"https://api.paymentgateway.example.com/v1/notify"` yang tertanam langsung di dalam fungsi `kirim_notifikasi_pembayaran()`.
 
-**Temuan 2:** [path lokal apa yang hardcoded?]
-**Perbaikan 2:** [...]
+**Perbaikan 1:** Seluruh kredensial dan endpoint dipindahkan ke environment variable (`DATABASE_URL`, `PAYMENT_API_KEY`, dan `PAYMENT_API_URL`) yang dibaca melalui `os.environ` pada fungsi `muat_konfigurasi()` di `app/fixed_app.py`. Ditambahkan validasi *fail-fast* (`sys.exit`) agar aplikasi langsung berhenti dengan pesan error yang jelas jika ada variabel wajib yang kosong, tanpa menyediakan nilai cadangan (*fallback*) hardcoded. Selain itu, password pada `DATABASE_URL` disamarkan menjadi `***` melalui fungsi `sembunyikan_password()` sebelum ditampilkan ke terminal.
+
+**Temuan 2:** Path file log di-hardcode ke direktori pribadi satu mesin developer, yaitu `LOG_PATH = "/Users/developer-a/foodgo/logs/app.log"`. Path ini bergantung pada sistem operasi (macOS) dan nama akun lokal tertentu, sehingga akan gagal (`FileNotFoundError`) saat dijalankan di mesin developer lain maupun di server produksi.
+
+**Perbaikan 2:** `LOG_PATH` diubah menjadi konfigurasi berbasis environment variable yang bersifat opsional (`os.environ.get("LOG_PATH", DEFAULT_LOG_PATH)`). Jika tidak diset, aplikasi menggunakan path default yang portabel secara lintas OS, yakni folder `logs/app.log` yang relatif terhadap lokasi `fixed_app.py` menggunakan `os.path`. Fungsi `catat_log()` juga diperbaiki agar otomatis membuat direktori dengan `os.makedirs(..., exist_ok=True)` dan menulis log dengan encoding `utf-8`.
+
+### Mengapa Environment Variable Lebih Unggul daripada Hardcoding
+
+Menyimpan konfigurasi di environment variable memisahkan secara tegas antara **kode aplikasi** (yang identik di semua lingkungan) dengan **konfigurasi deployment** (yang selalu berbeda antara *development*, *staging*, dan *production*). Pendekatan ini jauh lebih aman karena rahasia tidak pernah ikut tercatat di riwayat Git, lebih fleksibel saat rotasi kredensial (cukup ubah env var lalu restart tanpa mengubah kode), dan memastikan satu codebase yang sama dapat langsung di-deploy ke berbagai mesin atau server tanpa perlu menyunting file sumber.
+
+**Skenario Kegagalan Konkret jika Prinsip Ini Dilanggar:**
+1. **Kebocoran Kredensial saat Repository Dipublikasikan atau Diakses Pihak Lain:** Jika `DATABASE_URL` dan `PAYMENT_API_KEY` (`sk_live_...`) di-hardcode lalu ter-commit ke Git, kredensial tersebut akan tersimpan permanen di *commit history*. Apabila repo tidak sengaja dibuat publik atau akun developer bocor, penyerang dapat langsung mengakses database produksi dan menyalahgunakan API pembayaran live untuk melakukan transaksi ilegal.
+2. **Kegagalan Deployment Lintas Lingkungan (Dev/Staging/Produksi):** Ketika kode yang berisi endpoint produksi dan path `/Users/developer-a/...` di-deploy ke server Linux atau dijalankan di laptop developer lain (misalnya Windows), aplikasi akan langsung crash karena direktori tersebut tidak ada. Selain itu, saat tim melakukan pengujian di lingkungan *staging*, aplikasi berisiko tetap menembak database atau payment gateway produksi karena URL dan API key-nya tertanam mati di dalam kode.
 
 ## Ringkasan Perubahan di `fixed_app.py`
 

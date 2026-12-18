@@ -1,12 +1,18 @@
 # Laporan Audit Twelve-Factor App — `bad_app.py`
 
-**Kelompok:** [nama kelompok]
+**Kelompok:** Didit Septa Putra (103072400071), Alif Rifqi Pratama (103072400133), Wirajalu Setyonegoro Wibowo (103072400094), Muhammad Chaesar Pratama (103072400119)
 
 ## Factor I — Codebase
 
-**Temuan:** [apakah ada masalah terkait satu codebase/version control di sini atau di alur kerja kelompok kalian sendiri?]
+**Temuan:**
+1. **Riwayat & isolasi artefak di satu repository (Git):** Seluruh berkas Tugas 13 berada di dalam satu repository Git (`komputasi-awan-dan-terdistribusi/tugas-13-saas-twelve-factor/`). Namun, pada kondisi awal folder tugas belum memiliki `.gitignore` lokal khusus Python sehingga saat developer menjalankan pengujian lokal (membuat virtual environment `venv/` atau `.venv/`, menghasilkan file cache `__pycache__/` dan `*.pyc`, menulis folder `logs/`, atau membuat file `.env`), berkas lokal/rahasia tersebut berisiko ikut ter-commit ke codebase.
+2. **Pemisahan kode sumber vs artefak hasil run & bukti *before*:** Di dalam `app/`, `bad_app.py` tetap dipertahankan sebagai bukti kondisi awal (*before*), sedangkan perbaikan disimpan pada `fixed_app.py`. Tanpa disiplin penandaan dan struktur yang jelas, perubahan langsung pada file contoh asli atau *commit* yang mencampurkan konfigurasi lokal akan mengaburkan jejak audit (*one codebase, many deploys*).
+3. **Disiplin version control tim:** Dalam pengerjaan kolaboratif, jika anggota tidak menjalankan `git pull` sebelum bekerja atau tidak melakukan commit bertahap atas nama masing-masing, riwayat perubahan sulit diaudit dan berisiko menimbulkan *merge conflict* pada dokumen bersama (`AUDIT-TEMPLATE.md` dan `JURNAL.md`).
 
-**Perbaikan:** [...]
+**Perbaikan:**
+1. **Satu codebase terpusat dengan `.gitignore` khusus:** Menambahkan berkas `tugas-13-saas-twelve-factor/.gitignore` yang mengecualikan `logs/`, `venv/`, `.venv/`, `__pycache__/`, `*.pyc`, dan `.env` agar artefak lokal dan kredensial tidak pernah masuk ke repository Git.
+2. **Menjaga `app/bad_app.py` tetap utuh:** Tidak satu baris pun pada `app/bad_app.py` diubah oleh kelompok sehingga tetap valid sebagai bukti *before*. Seluruh perbaikan diisolasi ke `app/fixed_app.py` dan `app/requirements.txt`, yang dapat di-deploy ulang ke berbagai lingkungan (Windows, Linux, macOS, *dev/staging/production*) cukup dengan mengganti environment variable tanpa mengubah kode.
+3. **Disiplin alur Git & commit bertahap per anggota:** Pengerjaan dilakukan secara estafet searah di branch `main` (Tahap 1 → Tahap 2 → Tahap 3 → Tahap 4) dengan setiap anggota melakukan `git pull origin main` sebelum bekerja dan commit atas nama/akun Git masing-masing. Versi akhir pengumpulan ditandai dengan Git Tag `tugas-13-submit` agar rilis tugas dapat ditelusuri secara pasti di riwayat repository.
 
 ## Factor II — Dependencies
 

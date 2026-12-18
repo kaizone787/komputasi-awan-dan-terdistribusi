@@ -7,7 +7,9 @@
     - Factor III: `LOG_PATH = "/Users/developer-a/foodgo/logs/app.log"` menunjuk ke folder pribadi satu developer, jadi gagal di mesin lain.
     - Factor II: `requests` diimpor tetapi tidak ada `requirements.txt` atau daftar versi di mana pun.
   - **Temuan tambahan saat membaca ulang kode:** `print(f"Menghubungkan ke database: {DATABASE_URL}")` menampilkan password database ke terminal, sehingga password bisa bocor lewat log. `requests.post(...)` juga tidak memakai `timeout`, sehingga bisa menggantung tanpa batas jika gateway tidak merespons.
-  - **Baru ketemu setelah diskusi ulang kelompok:** (diisi anggota berikutnya setelah tahap Orang 2–4 selesai)
+  - **Baru ketemu setelah diskusi ulang kelompok:**
+    - Orang 2 (review ulang `bad_app.py` vs `fixed_app.py`): `catat_log()` di `bad_app.py` tidak membuat direktori log otomatis jika belum ada dan tidak menentukan encoding file (`utf-8`).
+    - Orang 4 (QA & Factor I): Folder tugas awalnya belum memiliki `.gitignore` lokal khusus Python (sudah ditambahkan oleh Orang 1) dan penamaan file bukti uji ketiga di folder `bukti/` tercatat sebagai `bukti03-uji-tanpa-env.png` (sudah diselaraskan referensinya di dokumentasi agar tautan tidak rusak).
 
 ## Proses perbaikan
 - Kendala saat membuat `fixed_app.py`:
@@ -26,20 +28,22 @@
   - `pip install -r app\requirements.txt` berhasil tanpa error (bukti 01-install-dependencies).
   - `python app\fixed_app.py` dengan env var dummy menampilkan URL database dengan password `***`, menulis log ke `app\logs\app.log`, dan isi log `Aplikasi dimulai` terbaca (bukti 02-run-fixed-app).
 
-  ## Proses audit (review ulang)
+## Proses audit (review ulang)
 - Membandingkan app/bad_app.py dengan app/fixed_app.py dan app/requirements.txt.
-- Factor II: bad_app.py memakai requests tanpa deklarasi dependency. Perbaikannya berupa requirements.txt yang mengunci     requests==2.32.5 beserta dependency turunannya.
+- Factor II: bad_app.py memakai requests tanpa deklarasi dependency. Perbaikannya berupa requirements.txt yang mengunci requests==2.32.5 beserta dependency turunannya.
 - Temuan baru setelah memeriksa ulang: catat_log di bad_app.py tidak membuat folder log jika belum ada dan tidak menentukan encoding file. Di fixed_app.py, folder dibuat dengan os.makedirs dan file ditulis dengan encoding UTF-8.
 
 ## Uji tanpa environment variable
 - Menjalankan app/fixed_app.py tanpa DATABASE_URL, PAYMENT_API_KEY, dan PAYMENT_API_URL di laptop LAPTOP-GQD0N8AO.
 - Hasil: "ERROR: environment variable wajib belum diset: DATABASE_URL, PAYMENT_API_KEY, PAYMENT_API_URL", disertai petunjuk untuk menyetel variabel lalu menjalankan ulang.
 - Kesimpulan: aplikasi fail-fast, yaitu berhenti dengan pesan yang jelas tanpa memakai kredensial cadangan.
-- Bukti: bukti/03-uji-tanpa-env.png
-- Kendala: [isi kendala, atau "tidak ada"]
+- Bukti: bukti/bukti03-uji-tanpa-env.png
+- Kendala: tidak ada.
 
-## Laporan audit
-- Mengisi bagian Factor II dan Ringkasan Perubahan di AUDIT-TEMPLATE.md.
+## Laporan audit & Final QA
+- Orang 2: Mengisi bagian Factor II dan Ringkasan Perubahan di `AUDIT-TEMPLATE.md`.
+- Orang 3: Mengisi bagian Factor III (Config), alasan keunggulan environment variable dibanding hardcoding, dan 2 skenario kegagalan konkret di `AUDIT-TEMPLATE.md`.
+- Orang 4: Mengisi identitas kelompok dan bagian Factor I (Codebase) di `AUDIT-TEMPLATE.md`; memperbarui `README.md` dengan ringkasan hasil audit, daftar bukti, dan tabel kontribusi kelompok; merapikan placeholder di `JURNAL.md`; melakukan Final QA (memastikan `app/bad_app.py` utuh, tidak ada `venv/`/`.env`/`logs/` ter-commit, keempat anggota tercatat di `git log`, dan membuat tag `tugas-13-submit`).
 
 ## Log Penggunaan AI (Level 2)
 
@@ -48,3 +52,4 @@
 | Tanggal | Tool AI | Prompt yang diberikan | Ringkasan saran/ide AI | Bagaimana diolah jadi tulisan/kode sendiri |
 |---|---|---|---|---|
 | 2026-12-18 | Gemini | "Jelaskan konsep umum Factor III (Config) pada Twelve-Factor App dan berikan kerangka poin argumen mengapa environment variable lebih baik daripada hardcoding beserta contoh skenario risiko secara umum" | Penjelasan umum pemisahan kode dengan konfigurasi deployment serta outline struktur argumen (keamanan kredensial, fleksibilitas rotasi, dan contoh risiko kebocoran repo serta konflik lingkungan dev/staging/prod) | Memeriksa sendiri perbedaan `bad_app.py` dan `fixed_app.py` untuk mengidentifikasi variabel spesifik (`DATABASE_URL`, `PAYMENT_API_KEY`, `PAYMENT_API_URL`, `LOG_PATH`) |
+| 2026-12-19 | Antigravity (Gemini) | "Bantu susun outline Tahap 4 (Orang 4): cek kesiapan repo, struktur poin Factor I (Codebase), tabel kontribusi README, dan checklist Final QA" | Memberikan ringkasan status repo/commit dari Tahap 1–3, kerangka poin audit Factor I, serta daftar periksa Final QA (placeholder, tautan bukti, `.gitignore`, tag git) | Memverifikasi langsung isi file & `git log`, menyesuaikan catatan dengan fakta di repository (termasuk nama file `bukti/bukti03-uji-tanpa-env.png`), dan merampungkan commit serta tag `tugas-13-submit` |

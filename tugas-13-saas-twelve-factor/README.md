@@ -52,3 +52,27 @@ tugas-13-saas-twelve-factor/
 Kebijakan **Level 2 (AI Assisted Idea Generation & Structuring)** berlaku — lihat [`../RUBRIK-UMUM.md`](../RUBRIK-UMUM.md). Boleh bertanya ke AI daftar 12 faktor secara umum untuk orientasi; **tidak boleh** meminta AI menemukan pelanggaran di `bad_app.py` atau menuliskan isi `fixed_app.py` untuk kalian. Catat pemakaian AI di "Log Penggunaan AI" pada `JURNAL.md`.
 
 - `AUDIT-TEMPLATE.md` wajib menjelaskan **kenapa** menyimpan config di environment variable lebih baik daripada hardcoded — termasuk skenario konkret yang bisa gagal jika prinsip ini dilanggar (mis. kredensial ter-commit ke repo publik — akan dibahas lebih dalam di Tugas 14).
+
+## Ringkasan Hasil Audit
+
+Seluruh temuan lengkap beserta pemetaan pelanggaran ke perbaikan terdokumentasi di [`AUDIT-TEMPLATE.md`](AUDIT-TEMPLATE.md). Ringkasan singkat hasil audit `app/bad_app.py` terhadap Factor I–III:
+
+| Faktor Twelve-Factor | Pelanggaran / Temuan Utama | Perbaikan yang Diterapkan |
+|---|---|---|
+| **Factor I — Codebase** | Folder tugas belum memiliki `.gitignore` lokal khusus Python untuk mencegah artefak uji (`venv/`, `logs/`, `.env`, `__pycache__/`) ikut ter-commit; diperlukan disiplin pemisahan bukti *before* (`bad_app.py`) dan alur commit kolaboratif | Menambahkan `.gitignore` khusus di `tugas-13-saas-twelve-factor/`, menjaga `app/bad_app.py` utuh tanpa diubah, memisahkan perbaikan ke `app/fixed_app.py` & `app/requirements.txt`, menerapkan commit estafet per anggota di Git, dan menandai rilis dengan tag `tugas-13-submit` |
+| **Factor II — Dependencies** | Library `requests` diimpor oleh `bad_app.py` tanpa dideklarasikan atau dikunci versinya di file dependency mana pun | Mendeklarasikan `requests==2.32.5` beserta dependency turunannya (`certifi`, `charset-normalizer`, `idna`, `urllib3`) dengan versi terkunci di [`app/requirements.txt`](app/requirements.txt) |
+| **Factor III — Config** | `DATABASE_URL` (dengan username & password), `PAYMENT_API_KEY` (`sk_live_...`), endpoint payment gateway, dan `LOG_PATH` (`/Users/developer-a/...`) ditulis hardcoded di dalam kode; URL database dicetak apa adanya ke terminal dan `requests.post` tanpa `timeout` | Memindahkan kredensial & endpoint ke environment variable (`DATABASE_URL`, `PAYMENT_API_KEY`, `PAYMENT_API_URL`) dengan validasi *fail-fast* (`sys.exit`), menjadikan `LOG_PATH` opsional dengan default relatif portabel lintas OS (`os.path`), menyamarkan password database (`***`), membuat folder log otomatis (`UTF-8`), dan menambah `timeout=10` di [`app/fixed_app.py`](app/fixed_app.py) |
+
+### Bukti Pengujian
+- [`bukti/01-install-dependencies.png`](bukti/01-install-dependencies.png) — Instalasi dependency terkunci dari `app/requirements.txt` di virtual environment lokal.
+- [`bukti/02-run-fixed-app.png`](bukti/02-run-fixed-app.png) — Eksekusi `app/fixed_app.py` dengan environment variable lokal (password disamarkan, log tertulis ke path portabel).
+- [`bukti/bukti03-uji-tanpa-env.png`](bukti/bukti03-uji-tanpa-env.png) — Uji negatif `app/fixed_app.py` tanpa environment variable wajib (*fail-fast* dengan pesan error jelas).
+
+## Tabel Kontribusi Kelompok
+
+| Nama | NIM | Kontribusi |
+|---|---|---|
+| Didit Septa Putra | 103072400071 | Audit awal `app/bad_app.py`; membuat `app/requirements.txt` (versi terkunci) & `app/fixed_app.py` (env var, fail-fast, masking password, path log portabel, timeout); menambahkan `.gitignore`; menjalankan uji lokal & bukti `01-install-dependencies.png` dan `02-run-fixed-app.png`; mengisi bagian awal `JURNAL.md` |
+| Alif Rifqi Pratama | 103072400133 | Review ulang `bad_app.py` vs `fixed_app.py`; melakukan uji negatif tanpa environment variable (`bukti/bukti03-uji-tanpa-env.png`); menulis bagian **Factor II — Dependencies** dan **Ringkasan Perubahan** di `AUDIT-TEMPLATE.md`; melengkapi catatan review ulang & uji tanpa env di `JURNAL.md` |
+| Wirajalu Setyonegoro Wibowo | 103072400094 | Menulis audit **Factor III — Config** (Temuan & Perbaikan 1–2) serta analisis wajib **Mengapa Environment Variable Lebih Unggul daripada Hardcoding** dan skenario kegagalan konkret di `AUDIT-TEMPLATE.md`; mengisi Log Penggunaan AI di `JURNAL.md` |
+| Muhammad Chaesar Pratama | 103072400119 | Melengkapi identitas kelompok & audit **Factor I — Codebase** di `AUDIT-TEMPLATE.md`; menambahkan **Ringkasan Hasil Audit** & **Tabel Kontribusi Kelompok** di `README.md`; merapikan `JURNAL.md` (menghapus placeholder, mencatat temuan QA & Log Penggunaan AI); melakukan Final QA & membuat git tag `tugas-13-submit` |
